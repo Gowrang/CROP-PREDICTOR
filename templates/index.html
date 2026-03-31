@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🌾 Crop Prediction System</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1a472a 0%, #2d5a27 50%, #3d7c47 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container { max-width: 1200px; margin: 0 auto; }
+        
+        header { text-align: center; color: white; margin-bottom: 30px; }
+        header h1 { font-size: 2.5rem; margin-bottom: 10px; text-shadow: 2px 2px 4px rgba(0,0,0,0.3); }
+        header p { font-size: 1.1rem; opacity: 0.9; }
+        
+        .main-content { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        @media (max-width: 900px) { .main-content { grid-template-columns: 1fr; } }
+        
+        .card {
+            background: white;
+            border-radius: 15px;
+            padding: 25px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+        }
+        
+        .card h2 {
+            color: #2d5a27;
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #e8f5e9;
+        }
+        
+        .form-group { margin-bottom: 15px; }
+        .form-group label { display: block; margin-bottom: 5px; font-weight: 600; color: #333; }
+        .form-group small { color: #666; font-size: 0.85rem; }
+        
+        .input-row { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+        
+        input[type="number"], select {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 1rem;
+            transition: border-color 0.3s;
+        }
+        input[type="number"]:focus, select:focus { outline: none; border-color: #4caf50; }
+        
+        .model-selector {
+            background: #f8fff8;
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+        }
+        .model-selector select { font-size: 1.1rem; font-weight: 600; }
+        
+        .model-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 10px; }
+        .stat { text-align: center; padding: 8px; background: #e8f5e9; border-radius: 5px; }
+        .stat-label { font-size: 0.75rem; color: #666; }
+        .stat-value { font-size: 1rem; font-weight: 700; color: #2d5a27; }
+        
+        .btn {
+            padding: 15px 30px;
+            border: none;
+            border-radius: 8px;
+            font-size: 1.1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            width: 100%;
+            margin-top: 10px;
+        }
+        .btn-primary {
+            background: linear-gradient(135deg, #4caf50, #2e7d32);
+            color: white;
+        }
+        .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 5px 20px rgba(76, 175, 80, 0.4); }
+        .btn-secondary {
+            background: linear-gradient(135deg, #ff9800, #f57c00);
+            color: white;
+        }
+        .btn-secondary:hover { transform: translateY(-2px); box-shadow: 0 5px 20px rgba(255, 152, 0, 0.4); }
+        
+        #result { margin-top: 20px; display: none; }
+        
+        .result-box {
+            background: linear-gradient(135deg, #e8f5e9, #c8e6c9);
+            border-radius: 10px;
+            padding: 20px;
+            text-align: center;
+        }
+        .result-crop { font-size: 2rem; font-weight: 700; color: #1b5e20; margin-bottom: 10px; }
+        .result-confidence { font-size: 1.2rem; color: #4caf50; }
+        
+        .prediction-bar { display: flex; align-items: center; margin: 8px 0; }
+        .prediction-name { width: 120px; font-weight: 500; text-align: right; padding-right: 10px; }
+        .prediction-bar-bg { flex: 1; height: 25px; background: #e0e0e0; border-radius: 15px; overflow: hidden; }
+        .prediction-bar-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #4caf50, #8bc34a);
+            border-radius: 15px;
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            padding-right: 10px;
+            color: white;
+            font-size: 0.85rem;
+            font-weight: 600;
+            min-width: 50px;
+        }
+        
+        #all-results { margin-top: 20px; display: none; }
+        
+        .comparison-table { width: 100%; border-collapse: collapse; }
+        .comparison-table th, .comparison-table td { padding: 12px; text-align: left; border-bottom: 1px solid #e0e0e0; }
+        .comparison-table th { background: #f5f5f5; font-weight: 600; color: #333; }
+        .comparison-table tr:hover { background: #f8fff8; }
+        
+        .loading { text-align: center; padding: 20px; color: #666; }
+        .spinner {
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #4caf50;
+            border-radius: 50%;
+            width: 30px;
+            height: 30px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 10px;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        
+        footer { text-align: center; color: white; margin-top: 30px; opacity: 0.8; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🌾 Crop Prediction System</h1>
+            <p>AI-powered crop recommendation based on soil nutrients and environmental conditions</p>
+        </header>
+        
+        <div class="main-content">
+            <div class="card">
+                <h2>📊 Input Parameters</h2>
+                
+                <div class="model-selector">
+                    <div class="form-group">
+                        <label for="model">🤖 Select ML Model</label>
+                        <select id="model" onchange="updateModelStats()">
+                            {% for model in models %}
+                            <option value="{{ model }}">{{ model }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="model-stats" id="model-stats">
+                        {% if model_stats %}
+                        <div class="stat">
+                            <div class="stat-label">Accuracy</div>
+                            <div class="stat-value" id="stat-accuracy">{{ model_stats[models[0]].accuracy }}</div>
+                        </div>
+                        <div class="stat">
+                            <div class="stat-label">Precision</div>
+                            <div class="stat-value" id="stat-precision">{{ model_stats[models[0]].precision }}</div>
+                        </div>
+                        <div class="stat">
+                            <div class="stat-label">Recall</div>
+                            <div class="stat-value" id="stat-recall">{{ model_stats[models[0]].recall }}</div>
+                        </div>
+                        <div class="stat">
+                            <div class="stat-label">F1-Score</div>
+                            <div class="stat-value" id="stat-f1">{{ model_stats[models[0]].f1 }}</div>
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+                
+                <h3 style="margin-bottom: 15px; color: #555;">🧪 Soil Nutrients</h3>
+                <div class="input-row">
+                    <div class="form-group">
+                        <label for="n">Nitrogen (N)</label>
+                        <input type="number" id="n" value="50" min="0" max="200" step="1">
+                        <small>kg/ha (0-200)</small>
+                    </div>
+                    <div class="form-group">
+                        <label for="p">Phosphorus (P)</label>
+                        <input type="number" id="p" value="50" min="0" max="150" step="1">
+                        <small>kg/ha (0-150)</small>
+                    </div>
+                </div>
+                <div class="input-row">
+                    <div class="form-group">
+                        <label for="k">Potassium (K)</label>
+                        <input type="number" id="k" value="50" min="0" max="300" step="1">
+                        <small>kg/ha (0-300)</small>
+                    </div>
+                    <div class="form-group">
+                        <label for="ph">pH Level</label>
+                        <input type="number" id="ph" value="6.5" min="3" max="10" step="0.1">
+                        <small>Soil acidity (3-10)</small>
+                    </div>
+                </div>
+                
+                <h3 style="margin: 20px 0 15px; color: #555;">🌤️ Environmental Conditions</h3>
+                <div class="input-row">
+                    <div class="form-group">
+                        <label for="temperature">Temperature (°C)</label>
+                        <input type="number" id="temperature" value="25" min="0" max="50" step="0.5">
+                        <small>Average (0-50°C)</small>
+                    </div>
+                    <div class="form-group">
+                        <label for="humidity">Humidity (%)</label>
+                        <input type="number" id="humidity" value="50" min="0" max="100" step="1">
+                        <small>Relative (0-100%)</small>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="rainfall">Rainfall (mm)</label>
+                    <input type="number" id="rainfall" value="100" min="0" max="500" step="5">
+                    <small>Annual average (0-500mm)</small>
+                </div>
+                
+                <button class="btn btn-primary" onclick="predict()">🔮 Predict Crop</button>
+                <button class="btn btn-secondary" onclick="predictAll()">🔄 Compare All Models</button>
+            </div>
+            
+            <div class="card">
+                <h2>🎯 Prediction Results</h2>
+                
+                <div id="loading" class="loading" style="display: none;">
+                    <div class="spinner"></div>
+                    <p>Analyzing soil conditions...</p>
+                </div>
+                
+                <div id="result">
+                    <div class="result-box">
+                        <div class="result-crop" id="result-crop">-</div>
+                        <div class="result-confidence">Confidence: <span id="result-confidence">-</span></div>
+                        <div style="margin-top: 5px; color: #666;">Model: <span id="result-model">-</span></div>
+                    </div>
+                    <div class="top-predictions">
+                        <h4 style="margin: 15px 0 10px; color: #555;">Top 5 Predictions</h4>
+                        <div id="predictions-list"></div>
+                    </div>
+                </div>
+                
+                <div id="all-results">
+                    <h4 style="margin-bottom: 15px; color: #555;">All Models Comparison</h4>
+                    <table class="comparison-table">
+                        <thead>
+                            <tr>
+                                <th>Model</th>
+                                <th>Prediction</th>
+                                <th>Confidence</th>
+                                <th>Model Accuracy</th>
+                            </tr>
+                        </thead>
+                        <tbody id="comparison-body"></tbody>
+                    </table>
+                </div>
+                
+                <div id="initial-message" style="text-align: center; padding: 50px 20px; color: #888;">
+                    <p style="font-size: 3rem; margin-bottom: 10px;">🌱</p>
+                    <p>Enter soil parameters and click "Predict Crop" to get recommendations</p>
+                </div>
+            </div>
+        </div>
+        
+        <footer>
+            <p>Built with Flask | 9 ML Models | 22 Crop Classes | Test Accuracy up to 99.77%</p>
+        </footer>
+    </div>
+    
+    <script>
+        const modelStats = {{ model_stats | tojson | safe }};
+        
+        function updateModelStats() {
+            const model = document.getElementById('model').value;
+            const stats = modelStats[model];
+            if (stats) {
+                document.getElementById('stat-accuracy').textContent = stats.accuracy;
+                document.getElementById('stat-precision').textContent = stats.precision;
+                document.getElementById('stat-recall').textContent = stats.recall;
+                document.getElementById('stat-f1').textContent = stats.f1;
+            }
+        }
+        
+        function getInputValues() {
+            return {
+                model: document.getElementById('model').value,
+                n: document.getElementById('n').value,
+                p: document.getElementById('p').value,
+                k: document.getElementById('k').value,
+                temperature: document.getElementById('temperature').value,
+                humidity: document.getElementById('humidity').value,
+                ph: document.getElementById('ph').value,
+                rainfall: document.getElementById('rainfall').value
+            };
+        }
+        
+        async function predict() {
+            document.getElementById('initial-message').style.display = 'none';
+            document.getElementById('all-results').style.display = 'none';
+            document.getElementById('result').style.display = 'none';
+            document.getElementById('loading').style.display = 'block';
+            
+            try {
+                const response = await fetch('/predict', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(getInputValues())
+                });
+                const data = await response.json();
+                document.getElementById('loading').style.display = 'none';
+                
+                if (data.success) {
+                    document.getElementById('result-crop').textContent = '🌾 ' + data.prediction;
+                    document.getElementById('result-confidence').textContent = data.confidence;
+                    document.getElementById('result-model').textContent = data.model;
+                    
+                    const predList = document.getElementById('predictions-list');
+                    predList.innerHTML = data.top_predictions.map(p => `
+                        <div class="prediction-bar">
+                            <span class="prediction-name">${p.crop}</span>
+                            <div class="prediction-bar-bg">
+                                <div class="prediction-bar-fill" style="width: ${(p.probability * 100).toFixed(0)}%">
+                                    ${(p.probability * 100).toFixed(1)}%
+                                </div>
+                            </div>
+                        </div>
+                    `).join('');
+                    
+                    document.getElementById('result').style.display = 'block';
+                } else {
+                    alert('Error: ' + data.error);
+                }
+            } catch (error) {
+                document.getElementById('loading').style.display = 'none';
+                alert('Request failed: ' + error);
+            }
+        }
+        
+        async function predictAll() {
+            document.getElementById('initial-message').style.display = 'none';
+            document.getElementById('result').style.display = 'none';
+            document.getElementById('all-results').style.display = 'none';
+            document.getElementById('loading').style.display = 'block';
+            
+            try {
+                const response = await fetch('/predict_all', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(getInputValues())
+                });
+                const data = await response.json();
+                document.getElementById('loading').style.display = 'none';
+                
+                if (data.success) {
+                    const tbody = document.getElementById('comparison-body');
+                    tbody.innerHTML = data.results.map((r, i) => `
+                        <tr style="${i === 0 ? 'background: #e8f5e9; font-weight: 600;' : ''}">
+                            <td>${r.model}</td>
+                            <td>${r.prediction}</td>
+                            <td>${r.confidence}</td>
+                            <td>${r.model_accuracy}</td>
+                        </tr>
+                    `).join('');
+                    
+                    document.getElementById('all-results').style.display = 'block';
+                } else {
+                    alert('Error: ' + data.error);
+                }
+            } catch (error) {
+                document.getElementById('loading').style.display = 'none';
+                alert('Request failed: ' + error);
+            }
+        }
+    </script>
+</body>
+</html>
